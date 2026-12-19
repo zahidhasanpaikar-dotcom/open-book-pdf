@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Open Book PDF</title>
+<meta name="description" content="Open Book PDF is a tool that turns an uploaded PDF into a print-ready A4 landscape double page spread, with two consecutive pages side by side like an open textbook. It runs in the browser, keeps text and fonts as vector, and lets you adjust margins and the center gutter. Also known as a 2-up PDF, book spread or booklet layout converter.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f5d50">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Open Book PDF">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="pdf-lib.min.js"></script>
+<style>
+:root{
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f6f5f2;--card:#ffffff;--ink:#1d1d1b;--muted:#6b6a66;--line:#e2e0da;--accent:#2f5d50;--accent-ink:#ffffff;--soft:#eef3f1;
+  color-scheme:light;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#171716;--card:#20201e;--ink:#ecebe6;--muted:#a3a29c;--line:#34332f;--accent:#6fb59f;--accent-ink:#0f1a16;--soft:#1f2a26;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#171716;--card:#20201e;--ink:#ecebe6;--muted:#a3a29c;--line:#34332f;--accent:#6fb59f;--accent-ink:#0f1a16;--soft:#1f2a26;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
+input[type=range]{height:34px}
+.chk{padding:6px 0}
+button.go{min-height:50px}
+#install{display:none;margin-bottom:14px}
+#install.show{display:block}
+button.alt{width:100%;padding:12px;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:.95rem;font-weight:600;cursor:pointer}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;line-height:1.5}
+main{max-width:720px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 22px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:30px 16px;text-align:center;cursor:pointer;transition:.15s;background:var(--soft)}
+.drop.over,.drop:hover{border-color:var(--accent)}
+.drop b{display:block;font-size:1.05rem;margin-bottom:2px}
+.drop span{color:var(--muted);font-size:.9rem}
+.file{display:none;margin-top:12px;font-size:.92rem}
+.file.show{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.file .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.file .meta{color:var(--muted);white-space:nowrap}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+@media (max-width:520px){.grid{grid-template-columns:1fr}}
+label.f{display:block;font-size:.88rem}
+label.f .row{display:flex;justify-content:space-between;color:var(--muted);margin-bottom:4px}
+label.f .row output{color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.chk{display:flex;gap:9px;align-items:flex-start;font-size:.92rem;cursor:pointer}
+.chk input{margin-top:4px;accent-color:var(--accent)}
+.chk small{display:block;color:var(--muted)}
+h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px;font-weight:600}
+button.go{width:100%;padding:13px 16px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:1rem;font-weight:600;cursor:pointer}
+button.go:disabled{opacity:.45;cursor:not-allowed}
+.bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:14px;display:none}
+.bar.show{display:block}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.status{margin-top:10px;font-size:.9rem;color:var(--muted);min-height:1.3em}
+.status.err{color:#c0392b}
+.result{display:none;text-align:center}
+.result.show{display:block}
+.result p{margin:0 0 12px}
+.spread{display:flex;justify-content:center;margin:2px auto 14px;width:210px;height:148px;background:#fff;border:1px solid var(--line);position:relative}
+.spread:before,.spread:after{content:"";position:absolute;top:10px;bottom:10px;width:84px;background:repeating-linear-gradient(#cfcdc7 0 1px,transparent 1px 7px)}
+.spread:before{left:12px}.spread:after{right:12px}
+.spread i{position:absolute;top:0;bottom:0;left:50%;width:18px;margin-left:-9px;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.12) 50%,rgba(0,0,0,0))}
+.note{color:var(--muted);font-size:.84rem;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Open Book PDF</h1>
+  <p class="sub">Turn any PDF into a print-ready A4 landscape spread: two consecutive pages side by side, like an open textbook.</p>
+
+  <button class="alt" id="install">Install as an app</button>
+  <div class="card">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a PDF">
+      <b>Drop your PDF here</b>
+      <span>or tap to choose a file</span>
+    </div>
+    <input type="file" id="pick" accept="application/pdf,.pdf" hidden>
+    <div class="file" id="fileInfo"><span class="name" id="fname"></span><span class="meta" id="fmeta"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>Layout</h2>
+    <div class="grid">
+      <label class="f"><span class="row">Outer margin <output id="oMargin">12 mm</output></span>
+        <input type="range" id="margin" min="6" max="30" step="1" value="12"></label>
+      <label class="f"><span class="row">Center gap <output id="oGap">2 mm</output></span>
+        <input type="range" id="gap" min="0" max="12" step="1" value="2"></label>
+      <label class="chk"><input type="checkbox" id="gutter" checked><span>Spine shading<small>A very soft fade toward the center fold</small></span></label>
+      <label class="chk"><input type="checkbox" id="cover"><span>Start on the right page<small>Page 1 alone on the right, like a book cover</small></span></label>
+      <label class="chk"><input type="checkbox" id="edge"><span>Thin page edges<small>Hairline outline around each page</small></span></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <button class="go" id="go" disabled>Convert to open-book PDF</button>
+    <div class="bar" id="bar"><i id="barFill"></i></div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="card result" id="result">
+    <div class="spread"><i></i></div>
+    <p id="resText"></p>
+    <button class="go" id="save">Download PDF</button>
+    <div class="note">Saved to your Downloads, or choose Files/Drive from the share sheet. Text stays vector and fonts stay embedded, so Bengali, Arabic, math symbols, tables and images keep their original quality. Nothing is uploaded; the conversion happens on your device.</div>
+  </div>
+</main>
+
+<script>
+(function(){
+  var MM = 72/25.4, W = 297*MM, H = 210*MM;
+  var $ = function(id){return document.getElementById(id)};
+  var srcBytes = null, srcName = "document.pdf", outBytes = null, outName = "";
+
+  var drop=$("drop"), pick=$("pick"), go=$("go"), statusEl=$("status");
+
+  function setStatus(msg, err){ statusEl.textContent = msg||""; statusEl.className = "status"+(err?" err":""); }
+  function progress(p){ $("bar").classList.add("show"); $("barFill").style.width = Math.round(p*100)+"%"; }
+  function fmtSize(n){ return n>1048576 ? (n/1048576).toFixed(1)+" MB" : Math.max(1,Math.round(n/1024))+" KB"; }
+
+  $("margin").addEventListener("input", function(){ $("oMargin").textContent = this.value+" mm"; });
+  $("gap").addEventListener("input", function(){ $("oGap").textContent = this.value+" mm"; });
+
+  drop.addEventListener("click", function(){ pick.click(); });
+  drop.addEventListener("keydown", function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); pick.click(); }});
+  ["dragenter","dragover"].forEach(function(t){ drop.addEventListener(t,function(e){ e.preventDefault(); drop.classList.add("over"); }); });
+  ["dragleave","drop"].forEach(function(t){ drop.addEventListener(t,function(e){ e.preventDefault(); drop.classList.remove("over"); }); });
+  drop.addEventListener("drop", function(e){ var f=e.dataTransfer&&e.dataTransfer.files[0]; if(f) load(f); });
+  pick.addEventListener("change", function(){ if(pick.files[0]) load(pick.files[0]); });
+
+  function load(file){
+    if(!/\.pdf$/i.test(file.name) && file.type!=="application/pdf"){ setStatus("Please choose a PDF file.", true); return; }
+    var r = new FileReader();
+    r.onload = function(){
+      srcBytes = new Uint8Array(r.result); srcName = file.name; outBytes = null;
+      $("fname").textContent = file.name; $("fmeta").textContent = fmtSize(file.size);
+      $("fileInfo").classList.add("show"); $("result").classList.remove("show");
+      $("bar").classList.remove("show"); setStatus("");
+      go.disabled = false;
+    };
+    r.onerror = function(){ setStatus("Could not read that file.", true); };
+    r.readAsArrayBuffer(file);
+  }
+
+  function tick(){ return new Promise(function(r){ setTimeout(r,0); }); }
+
+  async function convert(){
+    if(!window.PDFLib){ setStatus("The PDF library did not load. Check your connection and reload.", true); return; }
+    var PDFDocument = PDFLib.PDFDocument, rgb = PDFLib.rgb, degrees = PDFLib.degrees;
+    go.disabled = true; outBytes = null; $("result").classList.remove("show");
+    setStatus("Reading PDF…"); progress(0.03); await tick();
+    try{
+      var m = +$("margin").value*MM, gap = +$("gap").value*MM;
+      var shade = $("gutter").checked, cover = $("cover").checked, edge = $("edge").checked;
+
+      var src = await PDFDocument.load(srcBytes, {ignoreEncryption:true});
+      var pages = src.getPages();
+      if(!pages.length) throw new Error("This PDF has no pages.");
+      var out = await PDFDocument.create();
+      setStatus("Embedding "+pages.length+" pages (vector, fonts kept)…"); progress(0.1); await tick();
+      var emb = await out.embedPages(pages);
+
+      var seq = []; if(cover) seq.push(null);
+      for(var i=0;i<pages.length;i++) seq.push(i);
+      if(seq.length%2) seq.push(null);
+
+      var cx = W/2, sw = (W-2*m-gap)/2, sh = H-2*m;
+      var sheets = seq.length/2;
+
+      function place(sheet, idx, side){
+        if(idx===null) return;
+        var p = emb[idx];
+        var rot = ((pages[idx].getRotation().angle%360)+360)%360;
+        var swap = rot===90||rot===270;
+        var dw = swap?p.height:p.width, dh = swap?p.width:p.height;
+        var s = Math.min(sw/dw, sh/dh);
+        var drawW = dw*s, drawH = dh*s;
+        var bx = side==="L" ? cx-gap/2-drawW : cx+gap/2;
+        var by = m+(sh-drawH)/2;
+        var x=bx, y=by, w=p.width*s, h=p.height*s;
+        if(rot===90){ x=bx; y=by+drawH; }
+        else if(rot===180){ x=bx+drawW; y=by+drawH; }
+        else if(rot===270){ x=bx+drawW; y=by; }
+        var opts = {x:x,y:y,width:w,height:h};
+        if(rot) opts.rotate = degrees(-rot);
+        sheet.drawPage(p, opts);
+        if(shade){
+          var G = Math.min(18*1, drawW*0.12), N = 24, step = G/N;
+          for(var k=0;k<N;k++){
+            var t = k/N, op = 0.11*Math.pow(1-t,2);
+            var sx = side==="L" ? bx+drawW-(k+1)*step : bx+k*step;
+            sheet.drawRectangle({x:sx,y:by,width:step+0.15,height:drawH,color:rgb(0,0,0),opacity:op,borderWidth:0});
+          }
+        }
+        if(edge){
+          sheet.drawRectangle({x:bx,y:by,width:drawW,height:drawH,borderColor:rgb(0.7,0.7,0.7),borderWidth:0.4,opacity:0});
+        }
+      }
+
+      for(var j=0;j<sheets;j++){
+        var sheet = out.addPage([W,H]);
+        place(sheet, seq[2*j], "L");
+        place(sheet, seq[2*j+1], "R");
+        if(j%4===0){ progress(0.15+0.8*(j/sheets)); setStatus("Building sheet "+(j+1)+" of "+sheets+"…"); await tick(); }
+      }
+
+      var base = srcName.replace(/\.pdf$/i,"");
+      out.setTitle(base+" (open book)"); out.setProducer("Open Book PDF");
+      progress(0.97); setStatus("Finishing…"); await tick();
+      outBytes = await out.save();
+      outName = base+"-open-book.pdf";
+      progress(1); setStatus("");
+      $("resText").textContent = pages.length+" pages → "+sheets+" A4 landscape sheets · "+fmtSize(outBytes.length);
+      $("result").classList.add("show");
+      $("result").scrollIntoView({behavior:"smooth",block:"nearest"});
+    }catch(e){
+      var msg = (e && e.message) ? e.message : String(e);
+      if(/encrypt/i.test(msg)) msg = "This PDF is password-protected. Remove the password and try again.";
+      setStatus("Conversion failed: "+msg, true); $("bar").classList.remove("show");
+    }
+    go.disabled = false;
+  }
+  go.addEventListener("click", convert);
+
+  $("save").addEventListener("click", async function(){
+    if(!outBytes) return;
+    var blob = new Blob([outBytes], {type:"application/pdf"});
+    try{
+      var file = new File([blob], outName, {type:"application/pdf"});
+      var isTouch = matchMedia("(pointer:coarse)").matches;
+      if(isTouch && navigator.canShare && navigator.canShare({files:[file]})){
+        try{ await navigator.share({files:[file], title:outName}); return; }
+        catch(e){ if(e && e.name==="AbortError") return; }
+      }
+    }catch(e){}
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = outName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
+  });
+
+  // install prompt (Android/Chrome) + service worker for offline use
+  var deferred = null;
+  window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); deferred = e; $("install").classList.add("show"); });
+  $("install").addEventListener("click", async function(){ if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $("install").classList.remove("show"); });
+  window.addEventListener("appinstalled", function(){ $("install").classList.remove("show"); });
+  if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){ navigator.serviceWorker.register("sw.js").catch(function(){}); }
+  })();
+</script>
+</body>
+</html>
